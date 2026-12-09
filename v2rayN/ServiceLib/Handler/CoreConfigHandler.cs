@@ -9,7 +9,7 @@ public static class CoreConfigHandler
 
     public static async Task<RetResult> GenerateClientConfig(CoreConfigContext context, string? fileName)
     {
-        var config = ConfigTextHandler.Config;
+        var config = AppManager.Instance.Config;
         var result = new RetResult();
         var node = context.Node;
 
@@ -18,7 +18,7 @@ public static class CoreConfigHandler
             result = node.CoreType switch
             {
                 ECoreType.mihomo => await new CoreConfigClashService(config, context.IsTunEnabled).GenerateClientCustomConfig(node, fileName),
-                _ => await GenerateClientCustomConfig(node, fileName)
+                _ => await new CoreConfigCustomService(config, context).GenerateClientCustomConfig(node, fileName)
             };
         }
         else if (context.RunCoreType == ECoreType.sing_box)
@@ -33,7 +33,7 @@ public static class CoreConfigHandler
         {
             return result;
         }
-        if (fileName.IsNotEmpty() && result.Data != null)
+        if (node.ConfigType != EConfigType.Custom && fileName.IsNotEmpty() && result.Data != null)
         {
             await File.WriteAllTextAsync(fileName, result.Data.ToString());
         }
@@ -43,55 +43,17 @@ public static class CoreConfigHandler
 
     private static async Task<RetResult> GenerateClientCustomConfig(ProfileItem node, string? fileName)
     {
-        var ret = new RetResult();
-        try
+        var config = AppManager.Instance.Config;
+        var dummyContext = new CoreConfigContext
         {
-            if (node == null || fileName is null)
-            {
-                ret.Msg = ResUI.CheckServerSettings;
-                return ret;
-            }
-
-            if (File.Exists(fileName))
-            {
-                File.SetAttributes(fileName, FileAttributes.Normal); //If the file has a read-only attribute, direct deletion will fail
-                File.Delete(fileName);
-            }
-
-            var addressFileName = node.Address;
-            if (!File.Exists(addressFileName))
-            {
-                addressFileName = Utils.GetConfigPath(addressFileName);
-            }
-            if (!File.Exists(addressFileName))
-            {
-                var message = $"{ResUI.FailedReadConfiguration}: {addressFileName}";
-                Logging.SaveLog($"{_tag}: {message}");
-                ret.Msg = message;
-                return ret;
-            }
-            File.Copy(addressFileName, fileName);
-            File.SetAttributes(fileName, FileAttributes.Normal); //Copy will keep the attributes of addressFileName, so we need to add write permissions to fileName just in case of addressFileName is a read-only file.
-
-            //check again
-            if (!File.Exists(fileName))
-            {
-                var message = $"{ResUI.FailedReadConfiguration}: {fileName}";
-                Logging.SaveLog($"{_tag}: {message}");
-                ret.Msg = message;
-                return ret;
-            }
-
-            ret.Msg = string.Format(ResUI.SuccessfulConfiguration, "");
-            ret.Success = true;
-            return await Task.FromResult(ret);
-        }
-        catch (Exception ex)
-        {
-            Logging.SaveLog(_tag, ex);
-            ret.Msg = ResUI.FailedGenDefaultConfiguration;
-            return ret;
-        }
+            Node = node,
+            RunCoreType = node.CoreType ?? ECoreType.Xray,
+            IsTunEnabled = config.TunModeItem.EnableTun,
+            IsWindows = Utils.IsWindows(),
+            IsMacOS = Utils.IsMacOS(),
+            IsLinux = Utils.IsLinux(),
+        };
+        return await new CoreConfigCustomService(config, dummyContext).GenerateClientCustomConfig(node, fileName);
     }
 
     public static async Task<RetResult> GenerateClientSpeedtestConfig(Config config, string fileName, List<ServerTestItem> selecteds, ECoreType coreType)
@@ -136,7 +98,12 @@ public static class CoreConfigHandler
         var port = Utils.GetFreePort(initPort + testItem.QueueNum);
         testItem.Port = port;
 
-        if (context.RunCoreType == ECoreType.sing_box)
+        if (context.Node.ConfigType == EConfigType.Custom)
+        {
+            result = await new CoreConfigCustomService(config, context).GenerateClientCustomSpeedtestConfig(context.Node, port, fileName);
+            return result;
+        }
+        else if (context.RunCoreType == ECoreType.sing_box)
         {
             result = new CoreConfigSingboxService(context).GenerateClientSpeedtestConfig(port);
         }

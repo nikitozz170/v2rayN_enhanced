@@ -70,16 +70,6 @@
                         ToolTip.Tip="{x:Static resx:ResUI.MsgServerTitle}" />
 
                     <Button
-                       x:Name="btnAutofitColumnWidth"
-                       Margin="{StaticResource MarginLr4}"
-                       Classes="IconButton Success"
-                       ToolTip.Tip="{x:Static resx:ResUI.menuProfileAutofitColumnWidth}">
-                        <Button.Content>
-                            <PathIcon Data="{StaticResource SemiIconExpand}" />
-                        </Button.Content>
-                    </Button>
-
-                    <Button
                         x:Name="btnFastRealPing"
                         Margin="{StaticResource MarginLr4}"
                         Classes="IconButton Success"
@@ -114,13 +104,9 @@
                 Classes.InsetContent="True"
                 GridLinesVisibility="All"
                 HeadersVisibility="All"
-                IsReadOnly="False"
+                IsReadOnly="True"
                 ItemsSource="{Binding ProfileItems}"
                 ShowRowNumbers="True">
-                <DataGrid.KeyBindings>
-                    <KeyBinding Command="{Binding Export2ShareUrlCmd}" Gesture="Ctrl+C" />
-                    <KeyBinding Command="{Binding SetDefaultServerCmd}" Gesture="Enter" />
-                </DataGrid.KeyBindings>
                 <DataGrid.ContextMenu>
                     <ContextMenu>
                         <MenuItem
@@ -216,7 +202,7 @@
                 <DataGrid.Columns>
                     <DataGridTextColumn
                         Width="80"
-                        Binding="{Binding ConfigType}"
+                        Binding="{Binding ConfigTypeVal}"
                         Header="{x:Static resx:ResUI.LvServiceType}"
                         IsReadOnly="True"
                         Tag="ConfigType" />

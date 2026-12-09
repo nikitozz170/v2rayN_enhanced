@@ -66,8 +66,7 @@ public partial class CoreConfigV2rayService(CoreConfigContext context)
             }
 
             var finalRule = BuildFinalRule();
-            if (!string.IsNullOrEmpty(finalRule?.balancerTag)
-                || finalRule?.outboundTag != Global.ProxyTag)
+            if (!string.IsNullOrEmpty(finalRule?.balancerTag))
             {
                 _coreConfig.routing.rules.Add(finalRule);
             }
@@ -118,7 +117,10 @@ public partial class CoreConfigV2rayService(CoreConfigContext context)
 
             foreach (var it in selecteds)
             {
-                if (!(Global.XraySupportConfigType.Contains(it.ConfigType) || it.ConfigType.IsGroupType() || it.ConfigType is EConfigType.Outbound))
+                if (!(Global.XraySupportConfigType.Contains(it.ConfigType)
+                    || it.ConfigType.IsGroupType()
+                    || it.ConfigType is EConfigType.Outbound
+                    || (it.ConfigType is EConfigType.Custom && it.CoreType is 0 or ECoreType.Xray or ECoreType.v2fly or ECoreType.v2fly_v5)))
                 {
                     continue;
                 }
@@ -128,7 +130,7 @@ public partial class CoreConfigV2rayService(CoreConfigContext context)
                 }
                 var actIndexId = context.ServerTestItemMap.GetValueOrDefault(it.IndexId, it.IndexId);
                 var item = context.AllProxiesMap.GetValueOrDefault(actIndexId);
-                if (item is null || item.ConfigType is EConfigType.Custom || !item.IsValid())
+                if (item is null || !item.IsValid())
                 {
                     continue;
                 }
@@ -178,7 +180,15 @@ public partial class CoreConfigV2rayService(CoreConfigContext context)
                 var isBalancer = false;
                 //outbound
                 var service = new CoreConfigV2rayService(context with { Node = item });
-                var proxyOutbounds = service.BuildAllProxyOutbounds(tag);
+                var proxyOutbounds = item.ConfigType == EConfigType.Custom
+                    ? CoreConfigCustomService.ExtractCustomV2rayOutbounds(item, tag, context)
+                    : service.BuildAllProxyOutbounds(tag);
+                if (proxyOutbounds.Count == 0)
+                {
+                    it.AllowTest = false;
+                    _coreConfig.inbounds.Remove(inbound);
+                    continue;
+                }
                 _coreConfig.outbounds.AddRange(proxyOutbounds);
                 if (proxyOutbounds.Count(n => n.tag.StartsWith(tag)) > 1)
                 {
@@ -277,7 +287,7 @@ public partial class CoreConfigV2rayService(CoreConfigContext context)
                 },
             });
 
-            _coreConfig.routing.rules.Add(BuildFinalRule(false));
+            _coreConfig.routing.rules.Add(BuildFinalRule());
 
             if (_config.CoreBasicItem.EnableFragment)
             {

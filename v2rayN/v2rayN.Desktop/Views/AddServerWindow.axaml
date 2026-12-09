@@ -367,6 +367,19 @@
                         Margin="{StaticResource Margin4}" />
 
                     <TextBlock
+                        Grid.Row="2"
+                        Grid.Column="0"
+                        Margin="{StaticResource Margin4}"
+                        VerticalAlignment="Center"
+                        Text="{x:Static resx:ResUI.TbFlow5}" />
+                    <ComboBox
+                        x:Name="cmbFlow6"
+                        Grid.Row="2"
+                        Grid.Column="1"
+                        Width="200"
+                        Margin="{StaticResource Margin4}" />
+
+                    <TextBlock
                         Grid.Row="4"
                         Grid.Column="0"
                         Margin="{StaticResource Margin4}"
@@ -1402,8 +1415,7 @@
                         Grid.Row="2"
                         Grid.Column="1"
                         Width="200"
-                        Margin="{StaticResource Margin4}"
-                        IsEditable="True" />
+                        Margin="{StaticResource Margin4}" />
 
                     <TextBlock
                         Grid.Row="3"
@@ -1416,8 +1428,7 @@
                         Grid.Row="3"
                         Grid.Column="1"
                         Width="200"
-                        Margin="{StaticResource Margin4}"
-                        IsEditable="True" />
+                        Margin="{StaticResource Margin4}" />
 
                     <TextBlock
                         Grid.Row="4"
@@ -1570,8 +1581,7 @@
                         Grid.Row="1"
                         Grid.Column="1"
                         Width="200"
-                        Margin="{StaticResource Margin4}"
-                        IsEditable="True" />
+                        Margin="{StaticResource Margin4}" />
 
                     <TextBlock
                         Grid.Row="2"

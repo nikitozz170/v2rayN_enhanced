@@ -563,7 +563,7 @@ jobs:
           export V2RAYN_WEB_API_KEY=ci-smoke-key-0123456789abcdef
           export ASPNETCORE_URLS=http://127.0.0.1:5080
           cd "$publish"
-          ./v2rayN.WebAPI --foreground > /tmp/smoke.log 2>&1 &
+          ./v2rayN.WebAPI --foreground --no-open > /tmp/smoke.log 2>&1 &
           app_pid=$!
           echo "$app_pid" > /tmp/smoke.pid
           echo "riscv64 API smoke application PID: $app_pid"
@@ -688,11 +688,6 @@ jobs:
           tar -C /root/.dotnet -xzf /tmp/$SDK || exit 9
           dotnet --info >/dev/null 2>&1 || exit 9
           cd /root/v2rayN-src || exit 9
-          # The "SQLite" NuGet package has no linux-loongarch64 native, so it is compiled here.
-          if ! command -v gcc >/dev/null 2>&1; then
-            apt-get update -qq || exit 9
-            DEBIAN_FRONTEND=noninteractive apt-get install -y -qq gcc libc6-dev >/dev/null || exit 9
-          fi
           mkdir -p /workspace/publish/linux-loongarch64
           V2RAYN_WEB_VERSION="$WEB_VERSION" V2RAYN_WEB_REPOSITORY="$WEB_REPOSITORY" V2RAYN_WEB_COMMIT="$WEB_COMMIT" V2RAYN_WEB_BUILD_DATE="$WEB_BUILD_DATE" \
             bash v2rayN/v2rayN.WebAPI/Scripts/publish-native.sh linux-loongarch64 /workspace/publish/linux-loongarch64 2>&1 | tee /tmp/publish.log
@@ -709,7 +704,7 @@ jobs:
             ./bin/sing_box/sing-box version >/dev/null || rc=9
             ./bin/mihomo/mihomo -v >/dev/null || rc=9
             ./v2rayN.WebAPI --help >/dev/null || rc=9
-            V2RAYN_WEB_API_KEY=ci-smoke-key-0123456789abcdef ASPNETCORE_URLS=http://127.0.0.1:5080 ./v2rayN.WebAPI --foreground > /tmp/smoke.log 2>&1 &
+            V2RAYN_WEB_API_KEY=ci-smoke-key-0123456789abcdef ASPNETCORE_URLS=http://127.0.0.1:5080 ./v2rayN.WebAPI --foreground --no-open > /tmp/smoke.log 2>&1 &
             APP=$!
             echo "$APP" > /tmp/smoke.pid
             ok=0
@@ -900,7 +895,6 @@ jobs:
             WEB_REPOSITORY=${{ github.repository }}
             WEB_COMMIT=${{ github.sha }}
             WEB_BUILD_DATE=${{ needs.identity.outputs.build_date }}
-          outputs: type=cacheonly
           push: false
 
   release-assets:

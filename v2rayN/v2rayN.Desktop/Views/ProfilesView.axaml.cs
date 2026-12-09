@@ -1,3 +1,4 @@
+using Avalonia.Controls.DataGridDragDrop;
 using Avalonia.VisualTree;
 using DialogHostAvalonia;
 using v2rayN.Desktop.Common;
@@ -14,10 +15,9 @@ public partial class ProfilesView : ReactiveUserControl<ProfilesViewModel>
     {
         InitializeComponent();
 
-        _config = ConfigTextHandler.Config;
+        _config = AppManager.Instance.Config;
 
         menuSelectAll.Click += menuSelectAll_Click;
-        btnAutofitColumnWidth.Click += BtnAutofitColumnWidth_Click;
         txtServerFilter.KeyDown += TxtServerFilter_KeyDown;
         lstProfiles.KeyDown += LstProfiles_KeyDown;
         lstProfiles.SelectionChanged += lstProfiles_SelectionChanged;
@@ -77,7 +77,17 @@ public partial class ProfilesView : ReactiveUserControl<ProfilesViewModel>
 
             if (_config.UiItem.EnableDragDropSort && !_isDndRegistered)
             {
-                DataGridDragSort.Attach(lstProfiles, new ProfileRowDropHandler(ViewModel), DataGridRowDragHandle.RowHeaderAndRow);
+                lstProfiles.CanUserReorderRows = true;
+                lstProfiles.RowDragHandle = DataGridRowDragHandle.RowHeaderAndRow;
+                lstProfiles.RowDragHandleVisible = true;
+                var rowDragDropOptions = new DataGridRowDragDropOptions()
+                {
+                    AllowedEffects = DragDropEffects.Move,
+                    DragSelectedRows = true,
+                    SuppressSelectionDragFromDragHandle = true,
+                };
+                lstProfiles.RowDragDropOptions = rowDragDropOptions;
+                lstProfiles.RowDropHandler = new ProfileRowDropHandler(ViewModel);
                 _isDndRegistered = true;
             }
 
@@ -140,7 +150,7 @@ public partial class ProfilesView : ReactiveUserControl<ProfilesViewModel>
 
             ViewModel.AdjustMainLvColWidthInteraction.RegisterHandler(interaction =>
             {
-                //AutofitColumnWidth();
+                Dispatcher.UIThread.Post(AutofitColumnWidth, DispatcherPriority.Default);
                 interaction.SetOutput(RxVoid.Default);
             }).DisposeWith(disposables);
 
@@ -158,12 +168,17 @@ public partial class ProfilesView : ReactiveUserControl<ProfilesViewModel>
     {
         e.Handled = true;
 
-        if (ViewModel != null && e.Column?.Tag?.ToString() != null)
+        try
         {
-            await ViewModel.SortServer(e.Column.Tag.ToString());
+            if (ViewModel != null && e.Column?.Tag?.ToString() != null)
+            {
+                await ViewModel.SortServer(e.Column.Tag.ToString());
+            }
         }
-
-        e.Handled = false;
+        catch (Exception ex)
+        {
+            Logging.SaveLog(_tag, ex);
+        }
     }
 
     #region Event
@@ -197,8 +212,9 @@ public partial class ProfilesView : ReactiveUserControl<ProfilesViewModel>
 
     private void LstProfiles_DoubleTapped(object? sender, TappedEventArgs e)
     {
-        var source = e.Source as Border;
-        if (source?.Name == "HeaderBackground")
+        var visual = e.Source as Visual;
+        if (visual?.FindAncestorOfType<DataGridColumnHeader>() != null
+            || visual?.FindAncestorOfType<DataGridRow>() == null)
         {
             return;
         }
@@ -238,34 +254,42 @@ public partial class ProfilesView : ReactiveUserControl<ProfilesViewModel>
             {
                 case Key.A:
                     menuSelectAll_Click(null, null);
+                    e.Handled = true;
                     break;
 
                 case Key.C:
                     ViewModel?.Export2ShareUrlAsync(false);
+                    e.Handled = true;
                     break;
 
                 case Key.D:
                     ViewModel?.EditServerAsync();
+                    e.Handled = true;
                     break;
 
                 case Key.F:
                     ViewModel?.ShareServerAsync();
+                    e.Handled = true;
                     break;
 
                 case Key.O:
                     ViewModel?.ServerSpeedtest(ESpeedActionType.Tcping);
+                    e.Handled = true;
                     break;
 
                 case Key.R:
                     ViewModel?.ServerSpeedtest(ESpeedActionType.Realping);
+                    e.Handled = true;
                     break;
 
                 case Key.T:
                     ViewModel?.ServerSpeedtest(ESpeedActionType.Speedtest);
+                    e.Handled = true;
                     break;
 
                 case Key.E:
                     ViewModel?.ServerSpeedtest(ESpeedActionType.Mixedtest);
+                    e.Handled = true;
                     break;
             }
         }
@@ -276,39 +300,41 @@ public partial class ProfilesView : ReactiveUserControl<ProfilesViewModel>
                 case Key.Enter:
                     //case Key.Return:
                     ViewModel?.SetDefaultServer();
+                    e.Handled = true;
                     break;
 
                 case Key.Delete:
                 case Key.Back:
                     ViewModel?.RemoveServerAsync();
+                    e.Handled = true;
                     break;
 
                 case Key.T:
                     ViewModel?.MoveServer(EMove.Top);
+                    e.Handled = true;
                     break;
 
                 case Key.U:
                     ViewModel?.MoveServer(EMove.Up);
+                    e.Handled = true;
                     break;
 
                 case Key.D:
                     ViewModel?.MoveServer(EMove.Down);
+                    e.Handled = true;
                     break;
 
                 case Key.B:
                     ViewModel?.MoveServer(EMove.Bottom);
+                    e.Handled = true;
                     break;
 
                 case Key.Escape:
                     ViewModel?.ServerSpeedtestStop();
+                    e.Handled = true;
                     break;
             }
         }
-    }
-
-    private void BtnAutofitColumnWidth_Click(object? sender, RoutedEventArgs e)
-    {
-        AutofitColumnWidth();
     }
 
     private void AutofitColumnWidth()
@@ -420,6 +446,10 @@ public partial class ProfilesView : ReactiveUserControl<ProfilesViewModel>
         try
         {
             _config.UiItem.FrozenColumnCount = lstProfiles.FrozenColumnCount;
+            var previousWidths = _config.UiItem.MainColumnItem
+                .Where(c => c.Name != null && c.Width > 0)
+                .ToDictionary(c => c.Name!, c => c.Width);
+
             List<ColumnItem> lvColumnItem = [];
             foreach (var item2 in lstProfiles.Columns)
             {
@@ -427,10 +457,29 @@ public partial class ProfilesView : ReactiveUserControl<ProfilesViewModel>
                 {
                     continue;
                 }
+                var colName = (string)item2.Tag;
+                var width = -1;
+                if (item2.IsVisible)
+                {
+                    if (double.IsFinite(item2.ActualWidth) && item2.ActualWidth > 0)
+                    {
+                        width = (int)Math.Round(item2.ActualWidth);
+                    }
+                    else if (previousWidths.TryGetValue(colName, out var prevWidth))
+                    {
+                        width = prevWidth;
+                    }
+                    else
+                    {
+                        width = item2.Width.IsAbsolute && double.IsFinite(item2.Width.Value) && item2.Width.Value > 0
+                            ? (int)Math.Round(item2.Width.Value)
+                            : 100;
+                    }
+                }
                 lvColumnItem.Add(new()
                 {
-                    Name = (string)item2.Tag,
-                    Width = (int)(item2.IsVisible == true ? item2.ActualWidth : -1),
+                    Name = colName,
+                    Width = width,
                     Index = item2.DisplayIndex
                 });
             }
@@ -453,6 +502,16 @@ public partial class ProfilesView : ReactiveUserControl<ProfilesViewModel>
                 {
                     e.Handled = true;
                     ShowColumnHeaderContextMenu(header, header.OwningColumn);
+                    return;
+                }
+
+                var row = (e.Source as Visual)?.FindAncestorOfType<DataGridRow>();
+                if (row?.DataContext is ProfileItemModel item)
+                {
+                    if (!lstProfiles.SelectedItems.Contains(item))
+                    {
+                        lstProfiles.SelectedItem = item;
+                    }
                 }
             }
         }, RoutingStrategies.Tunnel);
@@ -466,7 +525,7 @@ public partial class ProfilesView : ReactiveUserControl<ProfilesViewModel>
         var visibleColumns = lstProfiles.Columns
             .Where(c => c.IsVisible)
             .OrderBy(c => c.DisplayIndex < 0 ? int.MaxValue : c.DisplayIndex)
-
+            
             .ToList();
         var targetIndex = visibleColumns.IndexOf(column);
         var targetCount = targetIndex >= 0 ? targetIndex + 1 : 0;

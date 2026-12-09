@@ -41,12 +41,12 @@ public class CoreConfigContextBuilder
             RunCoreType = runCoreType,
             AllProxiesMap = [],
             AppConfig = config,
-            FullConfigTemplate = await ConfigDbQuery.GetFullConfigTemplateItem(coreType),
+            FullConfigTemplate = await AppManager.Instance.GetFullConfigTemplateItem(coreType),
             IsTunEnabled = config.TunModeItem.EnableTun,
             SimpleDnsItem = config.SimpleDNSItem,
             ProtectDomainList = [],
-            RawDnsItem = await ConfigDbQuery.GetDNSItem(coreType),
-            RoutingItem = await ConfigDbHandler.GetDefaultRouting(),
+            RawDnsItem = await AppManager.Instance.GetDNSItem(coreType),
+            RoutingItem = await ConfigHandler.GetDefaultRouting(config),
             IsWindows = Utils.IsWindows(),
             IsMacOS = Utils.IsMacOS(),
             IsLinux = Utils.IsLinux(),
@@ -61,55 +61,41 @@ public class CoreConfigContextBuilder
         }
         context = context with { Node = actNode };
         validatorResult.Warnings.AddRange(nodeValidatorResult.Warnings);
-        if (!(context.RoutingItem?.RuleSet.IsNullOrEmpty() ?? true)
-            || context.RoutingItem?.FinalOutboundTag.IsNotEmpty() == true)
+        if (!(context.RoutingItem?.RuleSet.IsNullOrEmpty() ?? true))
         {
-            var routing = context.RoutingItem;
-            var rules = JsonUtils.Deserialize<List<RulesItem>>(routing?.RuleSet) ?? [];
+            var rules = JsonUtils.Deserialize<List<RulesItem>>(context.RoutingItem?.RuleSet) ?? [];
             foreach (var ruleItem in rules.Where(ruleItem =>
                          ruleItem.Enabled && !Global.OutboundTags.Contains(ruleItem.OutboundTag)))
             {
-                ruleItem.OutboundTag = await ResolveRoutingOutboundAsync(ruleItem.OutboundTag, ruleItem.Remarks);
-            }
+                if (ruleItem.OutboundTag.IsNullOrEmpty())
+                {
+                    validatorResult.Warnings.Add(string.Format(ResUI.MsgRoutingRuleEmptyOutboundTag, ruleItem.Remarks));
+                    ruleItem.OutboundTag = Global.ProxyTag;
+                    continue;
+                }
+                var ruleOutboundNode = await AppManager.Instance.GetProfileItemViaRemarks(ruleItem.OutboundTag);
+                if (ruleOutboundNode == null)
+                {
+                    validatorResult.Warnings.Add(string.Format(ResUI.MsgRoutingRuleOutboundNodeNotFound,
+                        ruleItem.Remarks, ruleItem.OutboundTag));
+                    ruleItem.OutboundTag = Global.ProxyTag;
+                    continue;
+                }
 
-            if (routing is not null
-                && routing.FinalOutboundTag.IsNotEmpty()
-                && !Global.OutboundTags.Contains(routing.FinalOutboundTag))
-            {
-                routing.FinalOutboundTag = await ResolveRoutingOutboundAsync(routing.FinalOutboundTag, null, true);
-            }
-        }
+                var (actRuleNode, ruleNodeValidatorResult) = await ResolveNodeAsync(context, ruleOutboundNode, false);
+                validatorResult.Warnings.AddRange(ruleNodeValidatorResult.Warnings.Select(w =>
+                    string.Format(ResUI.MsgRoutingRuleOutboundNodeWarning, ruleItem.Remarks, ruleItem.OutboundTag, w)));
+                if (!ruleNodeValidatorResult.Success)
+                {
+                    validatorResult.Warnings.AddRange(ruleNodeValidatorResult.Errors.Select(e =>
+                        string.Format(ResUI.MsgRoutingRuleOutboundNodeError, ruleItem.Remarks, ruleItem.OutboundTag,
+                            e)));
+                    ruleItem.OutboundTag = Global.ProxyTag;
+                    continue;
+                }
 
-        async Task<string> ResolveRoutingOutboundAsync(string? outboundTag, string? remarks, bool isFinal = false)
-        {
-            if (outboundTag.IsNullOrEmpty())
-            {
-                validatorResult.Warnings.Add(string.Format(ResUI.MsgRoutingRuleEmptyOutboundTag, remarks));
-                return Global.ProxyTag;
+                context.AllProxiesMap[$"remark:{ruleItem.OutboundTag}"] = actRuleNode;
             }
-            var ruleOutboundNode = await ConfigDbQuery.GetProfileItemViaRemarks(outboundTag);
-            if (ruleOutboundNode == null)
-            {
-                validatorResult.Warnings.Add(isFinal
-                    ? string.Format(ResUI.MsgFinalOutboundNodeNotFound, outboundTag)
-                    : string.Format(ResUI.MsgRoutingRuleOutboundNodeNotFound, remarks, outboundTag));
-                return Global.ProxyTag;
-            }
-
-            var (actRuleNode, ruleNodeValidatorResult) = await ResolveNodeAsync(context, ruleOutboundNode, false);
-            validatorResult.Warnings.AddRange(ruleNodeValidatorResult.Warnings.Select(w => isFinal
-                ? string.Format(ResUI.MsgFinalOutboundNodeWarning, outboundTag, w)
-                : string.Format(ResUI.MsgRoutingRuleOutboundNodeWarning, remarks, outboundTag, w)));
-            if (!ruleNodeValidatorResult.Success)
-            {
-                validatorResult.Warnings.AddRange(ruleNodeValidatorResult.Errors.Select(e => isFinal
-                    ? string.Format(ResUI.MsgFinalOutboundNodeError, outboundTag, e)
-                    : string.Format(ResUI.MsgRoutingRuleOutboundNodeError, remarks, outboundTag, e)));
-                return Global.ProxyTag;
-            }
-
-            context.AllProxiesMap[$"remark:{outboundTag}"] = actRuleNode;
-            return outboundTag;
         }
 
         if (context.IsTunEnabled && context.AppConfig.TunModeItem.RouteExcludeAddress is { Count: > 0 })
@@ -218,7 +204,7 @@ public class CoreConfigContextBuilder
         var node = nodeContext.Node;
         var coreType = AppManager.Instance.GetCoreType(node, node.ConfigType);
 
-        var preSocksItem = GetPreSocksItem(config, node, coreType);
+        var preSocksItem = ConfigHandler.GetPreSocksItem(config, node, coreType);
         if (preSocksItem != null)
         {
             var preSocksResult = await Build(nodeContext.AppConfig, preSocksItem);
@@ -291,7 +277,7 @@ public class CoreConfigContextBuilder
             return (null, result);
         }
 
-        var subItem = await ConfigDbQuery.GetSubItem(node.Subid);
+        var subItem = await AppManager.Instance.GetSubItem(node.Subid);
         if (subItem == null)
         {
             return (null, result);
@@ -302,7 +288,7 @@ public class CoreConfigContextBuilder
 
         if (!subItem.PrevProfile.IsNullOrEmpty())
         {
-            prevNode = await ConfigDbQuery.GetProfileItemViaRemarks(subItem.PrevProfile);
+            prevNode = await AppManager.Instance.GetProfileItemViaRemarks(subItem.PrevProfile);
             if (prevNode == null)
             {
                 result.Warnings.Add(string.Format(ResUI.MsgSubscriptionPrevProfileNotFound, subItem.PrevProfile));
@@ -310,7 +296,7 @@ public class CoreConfigContextBuilder
         }
         if (!subItem.NextProfile.IsNullOrEmpty())
         {
-            nextNode = await ConfigDbQuery.GetProfileItemViaRemarks(subItem.NextProfile);
+            nextNode = await AppManager.Instance.GetProfileItemViaRemarks(subItem.NextProfile);
             if (nextNode == null)
             {
                 result.Warnings.Add(string.Format(ResUI.MsgSubscriptionNextProfileNotFound, subItem.NextProfile));
@@ -531,46 +517,5 @@ public class CoreConfigContextBuilder
         node.SetProtocolExtra(node.GetProtocolExtra() with { ChildItems = Utils.List2String(childIndexIdList) });
         context.AllProxiesMap[node.IndexId] = node;
         return childNodeValidatorResult;
-    }
-
-    /// <summary>
-    /// Get a SOCKS server profile for pre-SOCKS functionality
-    /// Used when TUN mode is enabled or when a custom config has a pre-SOCKS port
-    /// </summary>
-    /// <param name="config">Current configuration</param>
-    /// <param name="node">Server node that might need pre-SOCKS</param>
-    /// <param name="coreType">Core type being used</param>
-    /// <returns>A SOCKS profile item or null if not needed</returns>
-    private static ProfileItem? GetPreSocksItem(Config config, ProfileItem node, ECoreType coreType)
-    {
-        ProfileItem? itemSocks = null;
-        var enableLegacyProtect = config.TunModeItem.EnableLegacyProtect;
-        if (node.ConfigType != EConfigType.Custom
-            && coreType != ECoreType.sing_box
-            && config.TunModeItem.EnableTun
-            && enableLegacyProtect)
-        {
-            itemSocks = new ProfileItem()
-            {
-                CoreType = ECoreType.sing_box,
-                ConfigType = EConfigType.SOCKS,
-                Address = Global.Loopback,
-                Port = AppManager.Instance.GetLocalPort(EInboundProtocol.socks)
-            };
-        }
-        else if (node.ConfigType == EConfigType.Custom
-            && node.PreSocksPort is > 0 and <= 65535)
-        {
-            var customPreCoreType = AppManager.Instance.GetCoreType(null, EConfigType.Custom);
-            var preCoreType = (enableLegacyProtect && config.TunModeItem.EnableTun) ? ECoreType.sing_box : customPreCoreType;
-            itemSocks = new ProfileItem()
-            {
-                CoreType = preCoreType,
-                ConfigType = EConfigType.SOCKS,
-                Address = Global.Loopback,
-                Port = node.PreSocksPort.Value,
-            };
-        }
-        return itemSocks;
     }
 }

@@ -11,7 +11,7 @@ namespace v2rayN.Desktop.Views;
 public partial class MainWindow : WindowBase<MainWindowViewModel>
 {
     private static Config _config;
-    private readonly WindowNotificationManager? _manager;
+    private WindowNotificationManager? _manager;
     private CheckUpdateView? _checkUpdateView;
     private BackupAndRestoreView? _backupAndRestoreView;
     private bool _blCloseByUser = false;
@@ -25,8 +25,7 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>
     {
         InitializeComponent();
 
-        _config = ConfigTextHandler.Config;
-        _manager = new WindowNotificationManager(TopLevel.GetTopLevel(this)) { MaxItems = 3, Position = NotificationPosition.TopRight };
+        _config = AppManager.Instance.Config;
 
         KeyDown += MainWindow_KeyDown;
         menuSettingsSetUWP.Click += MenuSettingsSetUWP_Click;
@@ -175,9 +174,14 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>
             DispatcherPriority.Default);
     }
 
+    private WindowNotificationManager GetNotificationManager()
+    {
+        return _manager ??= new WindowNotificationManager(this) { MaxItems = 3, Position = NotificationPosition.TopRight };
+    }
+
     private async Task DelegateSnackMsg(string content)
     {
-        _manager?.Show(new Avalonia.Controls.Notifications.Notification(null, content, NotificationType.Information));
+        GetNotificationManager().Show(new Avalonia.Controls.Notifications.Notification(null, content, NotificationType.Information));
         await Task.CompletedTask;
     }
 
@@ -205,27 +209,18 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>
             return;
         }
 
-        try
-        {
-            Logging.SaveLog("OnClosing -> " + e.CloseReason.ToString());
+        Logging.SaveLog("OnClosing -> " + e.CloseReason.ToString());
 
-            switch (e.CloseReason)
-            {
-                case WindowCloseReason.OwnerWindowClosing or WindowCloseReason.WindowClosing:
-                    e.Cancel = true;
-                    ShowHideWindow(false);
-                    break;
-
-                case WindowCloseReason.ApplicationShutdown or WindowCloseReason.OSShutdown:
-                    await AppManager.Instance.AppExitAsync(false);
-                    break;
-            }
-        }
-        catch (Exception ex)
+        switch (e.CloseReason)
         {
-            // Never let the async void closing handler take the process down
-            // (an unhandled exception here aborts the app with SIGABRT on macOS).
-            Logging.SaveLog("OnClosing", ex);
+            case WindowCloseReason.OwnerWindowClosing or WindowCloseReason.WindowClosing:
+                e.Cancel = true;
+                ShowHideWindow(false);
+                break;
+
+            case WindowCloseReason.ApplicationShutdown or WindowCloseReason.OSShutdown:
+                await AppManager.Instance.AppExitAsync(false);
+                break;
         }
 
         base.OnClosing(e);
@@ -367,7 +362,7 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>
                 return;
             }
 
-            foreach (var ownedWindow in OwnedWindows)
+            foreach (var ownedWindow in OwnedWindows.ToList())
             {
                 ownedWindow.Close();
             }
@@ -377,9 +372,16 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>
         AppManager.Instance.ShowInTaskbar = bl;
     }
 
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        _manager ??= new WindowNotificationManager(this) { MaxItems = 3, Position = NotificationPosition.TopRight };
+    }
+
     protected override void OnLoaded(object? sender, RoutedEventArgs e)
     {
         base.OnLoaded(sender, e);
+        _manager ??= new WindowNotificationManager(this) { MaxItems = 3, Position = NotificationPosition.TopRight };
         if (_config.UiItem.AutoHideStartup)
         {
             ShowHideWindow(false);
@@ -405,15 +407,15 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>
 
     private void StorageUI()
     {
-        ConfigTextHandler.SaveWindowSizeItem(GetType().Name, Width, Height);
+        ConfigHandler.SaveWindowSizeItem(_config, GetType().Name, Width, Height);
 
         if (_config.UiItem.MainGirdOrientation == EGirdOrientation.Horizontal)
         {
-            ConfigTextHandler.SaveMainGirdHeight(gridMain.ColumnDefinitions[0].ActualWidth, gridMain.ColumnDefinitions[2].ActualWidth);
+            ConfigHandler.SaveMainGirdHeight(_config, gridMain.ColumnDefinitions[0].ActualWidth, gridMain.ColumnDefinitions[2].ActualWidth);
         }
         else if (_config.UiItem.MainGirdOrientation == EGirdOrientation.Vertical)
         {
-            ConfigTextHandler.SaveMainGirdHeight(gridMain.RowDefinitions[0].ActualHeight, gridMain.RowDefinitions[2].ActualHeight);
+            ConfigHandler.SaveMainGirdHeight(_config, gridMain.RowDefinitions[0].ActualHeight, gridMain.RowDefinitions[2].ActualHeight);
         }
     }
 
@@ -563,7 +565,6 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>
                                 ResUI.TbProxies,
                                 ResUI.TbConnections,
                             };
-                            tabStripV.IsVisible = true;
                         }
                         else
                         {
@@ -572,8 +573,12 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>
                                 ResUI.menuServers,
                                 ResUI.MsgInformationTitle,
                             };
-                            tabStripV.IsVisible = true;
+                            if (tabStripV.SelectedIndex > 1)
+                            {
+                                tabStripV.SelectedIndex = 0;
+                            }
                         }
+                        tabStripV.IsVisible = true;
                     }).DisposeWith(currentLayoutDisposables);
                 tabStripV.GetObservable(SelectingItemsControl.SelectedIndexProperty)
                     .Subscribe(index =>
@@ -587,6 +592,7 @@ public partial class MainWindow : WindowBase<MainWindowViewModel>
                         };
                     }).DisposeWith(currentLayoutDisposables);
                 break;
+
         }
 
         RestoreUI();

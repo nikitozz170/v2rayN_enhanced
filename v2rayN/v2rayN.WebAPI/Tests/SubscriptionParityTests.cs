@@ -1,3 +1,17 @@
+using System.Collections.Concurrent;
+using System.Net;
+using System.Reflection;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Hosting.Server;
+using Microsoft.AspNetCore.Hosting.Server.Features;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using ServiceLib;
+using ServiceLib.Enums;
+using ServiceLib.Handler;
+using ServiceLib.Models.Entities;
+using ServiceLib.Services;
 using v2rayN.WebAPI.Contracts;
 using v2rayN.WebAPI.Services;
 
@@ -27,7 +41,6 @@ public class SubscriptionParityTests
             PreSocksPort = 10809,
             Memo = "memo",
             CustomCoreType = ECoreType.sing_box,
-            PreResolver = "https://doh.pub/dns-query",
         };
 
         var loaded = V2rayRuntime.ToSubscriptionView(original);
@@ -46,8 +59,7 @@ public class SubscriptionParityTests
             loaded.PrevProfile,
             loaded.NextProfile,
             loaded.PreSocksPort,
-            ECoreType.sing_box,
-            loaded.PreResolver);
+            ECoreType.sing_box);
         var saved = V2rayRuntime.ToSubItem(input, original);
         var reloaded = V2rayRuntime.ToSubscriptionView(saved);
 
@@ -66,7 +78,6 @@ public class SubscriptionParityTests
         await reloaded.NextProfile.Should().BeEqualTo("typed landing alias");
         await reloaded.PreSocksPort.Should().BeEqualTo(original.PreSocksPort);
         await reloaded.CustomCoreType.Should().BeEqualTo("sing_box");
-        await reloaded.PreResolver.Should().BeEqualTo("https://doh.pub/dns-query");
     }
 
     [Test]
@@ -189,7 +200,7 @@ public class SubscriptionParityTests
     //         {
     //             ConstItem = new ServiceLib.Models.Configs.ConstItem(),
     //         };
-    //         config.GuiItem.SubConvertUrl = $"{address.TrimEnd('/')}/convert?url={{0}}";
+    //         config.ConstItem.SubConvertUrl = $"{address.TrimEnd('/')}/convert?url={{0}}";
     //         var download = typeof(SubscriptionHandler).GetMethod("DownloadAllSubscriptions", BindingFlags.NonPublic | BindingFlags.Static)
     //             ?? throw new MissingMethodException(typeof(SubscriptionHandler).FullName, "DownloadAllSubscriptions");
     //         var task = (Task<string>?)download.Invoke(null, [config, subscription, false, new DownloadService()])

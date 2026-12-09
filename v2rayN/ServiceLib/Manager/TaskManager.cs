@@ -40,7 +40,7 @@ public class TaskManager
 
                 try
                 {
-                    await ConfigTextHandler.SaveConfig();
+                    await ConfigHandler.SaveConfig(_config);
                     await ProfileExManager.Instance.SaveTo();
                 }
                 catch (Exception ex)
@@ -87,8 +87,8 @@ public class TaskManager
     private async Task UpdateTaskRunSubscription()
     {
         var updateTime = ((DateTimeOffset)DateTime.Now).ToUnixTimeSeconds();
-        var lstSubs = (await ConfigDbQuery.SubItems())?
-            .Where(t => t.IsSubscriptionAutoUpdate())
+        var lstSubs = (await AppManager.Instance.SubItems())?
+            .Where(t => t.AutoUpdateInterval > 0)
             .Where(t => updateTime - t.UpdateTime >= t.AutoUpdateInterval * 60)
             .ToList();
 
@@ -111,14 +111,14 @@ public class TaskManager
             });
             await handler.UpdateProcess(item.Id);
             item.UpdateTime = updateTime;
-            await ConfigDbHandler.AddSubItem(item);
+            await ConfigHandler.AddSubItem(_config, item);
             await Task.Delay(1000);
         }
     }
 
     private async Task UpdateTaskRunGeo(int hours)
     {
-        if (_config.RoutingBasicItem.AutoUpdateInterval > 0 && hours > 0 && hours % _config.RoutingBasicItem.AutoUpdateInterval == 0)
+        if (_config.GuiItem.AutoUpdateInterval > 0 && hours > 0 && hours % _config.GuiItem.AutoUpdateInterval == 0)
         {
             Logging.SaveLog("Execute update geo files");
 

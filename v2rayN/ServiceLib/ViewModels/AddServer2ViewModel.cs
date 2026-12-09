@@ -22,7 +22,7 @@ public partial class AddServer2ViewModel : MyReactiveObject, ICloseable
 
     public AddServer2ViewModel(ProfileItem profileItem)
     {
-        _config = ConfigTextHandler.Config;
+        _config = AppManager.Instance.Config;
 
         BrowseServerCmd = ReactiveCommand.CreateFromTask(async () =>
         {
@@ -69,7 +69,7 @@ public partial class AddServer2ViewModel : MyReactiveObject, ICloseable
             IsSingboxEndpoint = IsSingboxEndpoint ? true : null,
         });
 
-        if (await ConfigDbHandler.EditCustomServer(SelectedSource) == 0)
+        if (await ConfigHandler.EditCustomServer(_config, SelectedSource) == 0)
         {
             NoticeManager.Instance.Enqueue(ResUI.OperationSuccess);
             RequestClose?.Invoke(this, EventArgs.Empty);
@@ -87,12 +87,32 @@ public partial class AddServer2ViewModel : MyReactiveObject, ICloseable
             return;
         }
 
-        var item = await ConfigDbQuery.GetProfileItem(SelectedSource.IndexId);
+        var item = await AppManager.Instance.GetProfileItem(SelectedSource.IndexId);
+        var isExisting = item != null;
+        var oldAddress = item?.Address;
         item ??= SelectedSource;
         item.Address = fileName;
-        var result = item.ConfigType == EConfigType.Outbound ? await ConfigDbHandler.AddCustomOutboundServer(item, false) : await ConfigDbHandler.AddCustomServer(item, false);
+        if (isExisting)
+        {
+            item.Remarks = SelectedSource.Remarks;
+            item.CoreType = CoreType.IsNullOrEmpty() ? null : Enum.Parse<ECoreType>(CoreType);
+            item.SetProtocolExtra(SelectedSource.GetProtocolExtra() with
+            {
+                IsSingboxEndpoint = IsSingboxEndpoint ? true : null,
+            });
+        }
+        var result = item.ConfigType == EConfigType.Outbound ? await ConfigHandler.AddCustomOutboundServer(_config, item, false) : await ConfigHandler.AddCustomServer(_config, item, false);
         if (result == 0)
         {
+            if (isExisting && !string.IsNullOrEmpty(oldAddress) && oldAddress != item.Address)
+            {
+                CoreConfigCustomService.InvalidateCustomInfoCache(oldAddress);
+                var oldPath = Utils.GetConfigPath(oldAddress);
+                if (File.Exists(oldPath))
+                {
+                    File.Delete(oldPath);
+                }
+            }
             NoticeManager.Instance.Enqueue(ResUI.SuccessfullyImportedCustomServer);
             if (item.IndexId.IsNotEmpty())
             {

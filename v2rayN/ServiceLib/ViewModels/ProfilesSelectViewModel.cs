@@ -51,7 +51,7 @@ public partial class ProfilesSelectViewModel : MyReactiveObject, ICloseable
 
     public ProfilesSelectViewModel()
     {
-        _config = ConfigTextHandler.Config;
+        _config = AppManager.Instance.Config;
         _subIndexId = _config.SubIndexId ?? string.Empty;
 
         #region WhenAnyValue && ReactiveCommand
@@ -169,7 +169,7 @@ public partial class ProfilesSelectViewModel : MyReactiveObject, ICloseable
 
     private async Task RefreshSubscriptions()
     {
-        var subItems = await ConfigDbQuery.SubItems();
+        var subItems = await AppManager.Instance.SubItems();
         subItems.Insert(0, new SubItem { Remarks = ResUI.AllGroupServers });
 
         SubItems.ReplaceRange(subItems);
@@ -181,21 +181,23 @@ public partial class ProfilesSelectViewModel : MyReactiveObject, ICloseable
 
     private async Task<List<ProfileItemModel>?> GetProfileItemsEx(string subid, string filter)
     {
-        var lstModel = await ConfigDbQuery.ProfileModels(_subIndexId, filter);
+        var lstModel = await AppManager.Instance.ProfileModels(_subIndexId, filter);
         var lstProfileExs = await ProfileExManager.Instance.GetProfileExs();
         lstModel = (from t in lstModel
                     join t3 in lstProfileExs on t.IndexId equals t3.IndexId into t3b
                     from t33 in t3b.DefaultIfEmpty()
+                    let display = CoreConfigCustomService.GetProfileDisplayInfo(t.ConfigType, t.Address, t.Port, t.Network, t.StreamSecurity)
                     select new ProfileItemModel
                     {
                         IndexId = t.IndexId,
                         ConfigType = t.ConfigType,
+                        ConfigTypeVal = display.ConfigTypeVal,
                         Remarks = t.Remarks,
-                        Address = t.Address,
-                        Port = t.Port,
+                        Address = display.Address,
+                        Port = display.Port,
                         //Security = t.Security,
-                        Network = t.Network,
-                        StreamSecurity = t.StreamSecurity,
+                        Network = display.Network,
+                        StreamSecurity = display.StreamSecurity,
                         Subid = t.Subid,
                         SubRemarks = t.SubRemarks,
                         IsActive = t.IndexId == _config.IndexId,
@@ -230,7 +232,7 @@ public partial class ProfilesSelectViewModel : MyReactiveObject, ICloseable
             return null;
         }
         var indexId = SelectedProfile.IndexId;
-        var item = await ConfigDbQuery.GetProfileItem(indexId);
+        var item = await AppManager.Instance.GetProfileItem(indexId);
         if (item is null)
         {
             NoticeManager.Instance.Enqueue(ResUI.PleaseSelectServer);
@@ -245,7 +247,7 @@ public partial class ProfilesSelectViewModel : MyReactiveObject, ICloseable
         {
             return null;
         }
-        var lst = await ConfigDbQuery.GetProfileItemsOrderedByIndexIds(SelectedProfiles.Select(sp => sp?.IndexId));
+        var lst = await AppManager.Instance.GetProfileItemsOrderedByIndexIds(SelectedProfiles.Select(sp => sp?.IndexId));
         if (lst.Count == 0)
         {
             NoticeManager.Instance.Enqueue(ResUI.PleaseSelectServer);
@@ -261,7 +263,11 @@ public partial class ProfilesSelectViewModel : MyReactiveObject, ICloseable
             return;
         }
 
-        var prop = typeof(ProfileItemModel).GetProperty(colName);
+        var sortPropName = string.Equals(colName, nameof(EServerColName.ConfigType), StringComparison.OrdinalIgnoreCase)
+            ? nameof(ProfileItemModel.ConfigTypeVal)
+            : colName;
+
+        var prop = typeof(ProfileItemModel).GetProperty(sortPropName);
         if (prop == null)
         {
             return;

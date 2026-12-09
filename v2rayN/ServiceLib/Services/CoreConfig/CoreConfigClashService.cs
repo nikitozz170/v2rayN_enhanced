@@ -14,7 +14,7 @@ public class CoreConfigClashService(Config config, bool isTunEnabled)
     public async Task<RetResult> GenerateClientCustomConfig(ProfileItem node, string? fileName)
     {
         var ret = new RetResult();
-        if (node == null || fileName is null)
+        if (node == null)
         {
             ret.Msg = ResUI.CheckServerSettings;
             return ret;
@@ -24,13 +24,7 @@ public class CoreConfigClashService(Config config, bool isTunEnabled)
 
         try
         {
-            if (node == null)
-            {
-                ret.Msg = ResUI.CheckServerSettings;
-                return ret;
-            }
-
-            if (File.Exists(fileName))
+            if (fileName.IsNotEmpty() && File.Exists(fileName))
             {
                 File.Delete(fileName);
             }
@@ -146,16 +140,16 @@ public class CoreConfigClashService(Config config, bool isTunEnabled)
             //}
 
             var txtFileNew = YamlUtils.ToYaml(fileContent).Replace(tagYamlStr2, tagYamlStr3);
-            //foreach (var (realityOptions, shortId) in originalRealityShortIds)
-            //{
-            //    realityOptions["short-id"] = shortId;
-            //}
-            await File.WriteAllTextAsync(fileName, txtFileNew);
-            //check again
-            if (!File.Exists(fileName))
+            ret.Data = txtFileNew;
+            if (fileName.IsNotEmpty())
             {
-                ret.Msg = ResUI.FailedReadConfiguration + "2";
-                return ret;
+                await File.WriteAllTextAsync(fileName, txtFileNew);
+                //check again
+                if (!File.Exists(fileName))
+                {
+                    ret.Msg = ResUI.FailedReadConfiguration + "2";
+                    return ret;
+                }
             }
 
             ret.Msg = string.Format(ResUI.SuccessfulConfiguration, $"{node.GetSummary()}");

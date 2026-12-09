@@ -747,6 +747,9 @@
   <data name="TbSettingsSystemproxy" xml:space="preserve">
     <value>System proxy settings</value>
   </data>
+  <data name="TbSettingsTrayMenuServersLimit" xml:space="preserve">
+    <value>Tray right-click menu display limit</value>
+  </data>
   <data name="TbSettingsUdpEnabled" xml:space="preserve">
     <value>Enable UDP</value>
   </data>
@@ -1970,41 +1973,5 @@ The "Get Certificate" action may fail if a self-signed certificate is used or if
   </data>
   <data name="TransportPathTip6" xml:space="preserve">
     <value>XDRIVE remote folder</value>
-  </data>
-  <data name="TbSpeedtestSettings" xml:space="preserve">
-    <value>Speedtest Settings</value>
-  </data>
-  <data name="MsgCheckUpdateViaLatest" xml:space="preserve">
-    <value>Checking {0} updates via release redirect...</value>
-  </data>
-  <data name="MsgCheckUpdateViaApi" xml:space="preserve">
-    <value>Checking {0} updates via GitHub API...</value>
-  </data>
-  <data name="MsgCheckUpdateViaApiFailed" xml:space="preserve">
-    <value>GitHub API for {0} is unavailable</value>
-  </data>
-  <data name="MsgCheckUpdateViaGitRefs" xml:space="preserve">
-    <value>Checking {0} updates via git references...</value>
-  </data>
-  <data name="MsgCheckUpdateViaGitRefsFailed" xml:space="preserve">
-    <value>Git references for {0} are unavailable</value>
-  </data>
-  <data name="TbFinalOutboundTag" xml:space="preserve">
-    <value>Final outbound</value>
-  </data>
-  <data name="RoutingRuleCatchAllNotAllowed" xml:space="preserve">
-    <value>A rule without any condition is not allowed. Set the outbound as the final outbound instead.</value>
-  </data>
-  <data name="RoutingRuleCatchAllMigrated" xml:space="preserve">
-    <value>The catch-all rule was converted to the final outbound.</value>
-  </data>
-  <data name="MsgFinalOutboundNodeNotFound" xml:space="preserve">
-    <value>Final outbound node {0} not found. Fallback to proxy node only.</value>
-  </data>
-  <data name="MsgFinalOutboundNodeWarning" xml:space="preserve">
-    <value>Final outbound node {0} warning: {1}</value>
-  </data>
-  <data name="MsgFinalOutboundNodeError" xml:space="preserve">
-    <value>Final outbound node {0} error: {1}. Fallback to proxy node only.</value>
   </data>
 </root>

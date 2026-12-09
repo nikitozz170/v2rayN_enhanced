@@ -11,7 +11,7 @@ public class SubscriptionHandler(
     public async Task UpdateProcess(string subId)
     {
         await updateFunc?.Invoke(false, ResUI.MsgUpdateSubscriptionStart);
-        var subItem = await ConfigDbQuery.SubItems();
+        var subItem = await AppManager.Instance.SubItems();
 
         if (subItem is not { Count: > 0 })
         {
@@ -19,7 +19,6 @@ public class SubscriptionHandler(
             return;
         }
 
-        await ConfigTextHandler.ResetDefaultServer();
         var successCount = 0;
         foreach (var item in subItem)
         {
@@ -68,7 +67,7 @@ public class SubscriptionHandler(
         var id = item.Id.TrimEx();
         var url = item.Url.TrimEx();
 
-        if (!item.IsSubscription() || id.IsNullOrEmpty())
+        if (id.IsNullOrEmpty() || url.IsNullOrEmpty())
         {
             return false;
         }
@@ -105,7 +104,7 @@ public class SubscriptionHandler(
         await updateFunc?.Invoke(false, $"{hashCode}{ResUI.MsgStartParsingSubscription}");
 
         // Add servers to configuration
-        var ret = await ConfigDbHandler.AddBatchServers(result, id, true);
+        var ret = await ConfigHandler.AddBatchServers(_config, result, id, true);
         if (ret <= 0)
         {
             Logging.SaveLog("FailedImportSubscription");
@@ -217,9 +216,9 @@ public class SubscriptionHandler(
             // If conversion is needed
             if (_item.ConvertTarget.IsNotEmpty())
             {
-                var subConvertUrl = _handler._config.GuiItem.SubConvertUrl.IsNullOrEmpty()
+                var subConvertUrl = _handler._config.ConstItem.SubConvertUrl.IsNullOrEmpty()
                     ? Global.SubConvertUrls.FirstOrDefault()
-                    : _handler._config.GuiItem.SubConvertUrl;
+                    : _handler._config.ConstItem.SubConvertUrl;
 
                 url = string.Format(subConvertUrl!, Utils.UrlEncode(url));
 

@@ -1,3 +1,8 @@
+using ServiceLib;
+using ServiceLib.Enums;
+using ServiceLib.Models.Configs;
+using ServiceLib.Models.Entities;
+
 namespace v2rayN.WebAPI.Services;
 
 internal static class BuiltinDnsProfileBootstrap
@@ -9,8 +14,9 @@ internal static class BuiltinDnsProfileBootstrap
     ];
 
     public static async Task EnsureAsync(
+        Config config,
         Func<Task<IReadOnlyList<DNSItem>>> load,
-        Func<DNSItem, Task<int>> save)
+        Func<Config, DNSItem, Task<int>> save)
     {
         var existing = await load();
         foreach (var (coreType, remarks) in BuiltinProfiles)
@@ -26,7 +32,7 @@ internal static class BuiltinDnsProfileBootstrap
                 CoreType = coreType,
                 Enabled = false,
             };
-            if (await save(item) != 0)
+            if (await save(config, item) != 0)
             {
                 throw new IOException($"The built-in {coreType} DNS profile could not be created.");
             }

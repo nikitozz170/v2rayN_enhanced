@@ -45,7 +45,7 @@ public partial class RoutingRuleDetailsViewModel : MyReactiveObject, ICloseable
 
     public RoutingRuleDetailsViewModel(RulesItem rulesItem)
     {
-        _config = ConfigTextHandler.Config;
+        _config = AppManager.Instance.Config;
 
         SelectProfileCmd = ReactiveCommand.CreateFromTask(async () =>
         {
@@ -110,18 +110,12 @@ public partial class RoutingRuleDetailsViewModel : MyReactiveObject, ICloseable
           || SelectedSource.Ip?.Count > 0
           || SelectedSource.Protocol?.Count > 0
           || SelectedSource.Process?.Count > 0
-          || SelectedSource.InboundTag?.Count > 0
           || SelectedSource.Port.IsNotEmpty()
           || SelectedSource.Network.IsNotEmpty();
 
         if (!hasRule)
         {
-            NoticeManager.Instance.Enqueue(string.Format(ResUI.RoutingRuleDetailRequiredTips, "Network/Port/Protocol/Domain/IP/Process/InboundTag"));
-            return;
-        }
-        if (RoutingRuleUtils.IsCatchAllRule(SelectedSource, true))
-        {
-            NoticeManager.Instance.Enqueue(ResUI.RoutingRuleCatchAllNotAllowed);
+            NoticeManager.Instance.Enqueue(string.Format(ResUI.RoutingRuleDetailRequiredTips, "Network/Port/Protocol/Domain/IP/Process"));
             return;
         }
         //NoticeHandler.Instance.Enqueue(ResUI.OperationSuccess);

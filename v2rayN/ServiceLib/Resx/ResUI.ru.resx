@@ -747,6 +747,9 @@
   <data name="TbSettingsSystemproxy" xml:space="preserve">
     <value>Настройки системного прокси</value>
   </data>
+  <data name="TbSettingsTrayMenuServersLimit" xml:space="preserve">
+    <value>Лимит отображения серверов в контекстном меню трея</value>
+  </data>
   <data name="TbSettingsUdpEnabled" xml:space="preserve">
     <value>Включить UDP</value>
   </data>
@@ -1905,36 +1908,6 @@
   <data name="menuAddMasqueServer" xml:space="preserve">
     <value>Добавить сервер [MASQUE]</value>
   </data>
-  <data name="TbFakeIPv6" xml:space="preserve">
-    <value>FakeIP для IPv6</value>
-  </data>
-  <data name="TbFakeIPv6Tips" xml:space="preserve">
-    <value>Также возвращать фиктивные IPv6-адреса. Требуется включить FakeIP и разрешить DNS-запросы AAAA</value>
-  </data>
-  <data name="FillCorrectFakeIPv6Range" xml:space="preserve">
-    <value>Введите корректный диапазон IPv6 в формате CIDR, содержащий не менее двух адресов, например fc00::/18</value>
-  </data>
-  <data name="menuShowColumns" xml:space="preserve">
-    <value>Показать столбцы</value>
-  </data>
-  <data name="TbWarp" xml:space="preserve">
-    <value>Warp</value>
-  </data>
-  <data name="LvPreResolve" xml:space="preserve">
-    <value>Предварительное разрешение доменных имён серверов</value>
-  </data>
-  <data name="menuFreezeToThisColumn" xml:space="preserve">
-    <value>Закрепить столбцы до этого включительно</value>
-  </data>
-  <data name="menuUnfreezeAllColumns" xml:space="preserve">
-    <value>Снять закрепление всех столбцов</value>
-  </data>
-  <data name="menuCurrentlyFrozenColumns" xml:space="preserve">
-    <value>Закреплено столбцов слева: {0}</value>
-  </data>
-  <data name="menuHideThisColumn" xml:space="preserve">
-    <value>Скрыть этот столбец</value>
-  </data>
   <data name="XdriveProvider" xml:space="preserve">
     <value>Шаблон провайдера</value>
   </data>
@@ -1970,23 +1943,5 @@
   </data>
   <data name="TransportPathTip6" xml:space="preserve">
     <value>Удаленная папка XDRIVE</value>
-  </data>
-  <data name="TbSpeedtestSettings" xml:space="preserve">
-    <value>Настройки тестирования скорости</value>
-  </data>
-  <data name="MsgCheckUpdateViaLatest" xml:space="preserve">
-    <value>Проверка обновлений {0} через перенаправление на последний релиз...</value>
-  </data>
-  <data name="MsgCheckUpdateViaApi" xml:space="preserve">
-    <value>Проверка обновлений {0} через API GitHub...</value>
-  </data>
-  <data name="MsgCheckUpdateViaApiFailed" xml:space="preserve">
-    <value>API GitHub для {0} недоступен</value>
-  </data>
-  <data name="MsgCheckUpdateViaGitRefs" xml:space="preserve">
-    <value>Проверка обновлений {0} по ссылкам Git...</value>
-  </data>
-  <data name="MsgCheckUpdateViaGitRefsFailed" xml:space="preserve">
-    <value>Ссылки Git для {0} недоступны</value>
   </data>
 </root>

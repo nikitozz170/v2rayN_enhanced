@@ -499,9 +499,6 @@ public class Global
         "https://doh.dns.sb/dns-query",
         "https://doh.opendns.com/dns-query",
         "https://common.dot.dns.yandex.net/dns-query",
-        "https://1.1.1.1/dns-query",
-        "https://8.8.8.8/dns-query",
-        "https://1.1.1.1/dns-query,https://8.8.8.8/dns-query",
         "8.8.8.8",
         "1.1.1.1",
         "185.222.222.222",
@@ -540,8 +537,7 @@ public class Global
         new("ru", "Русский"),
         new("hu", "Magyar"),
         new("id", "Bahasa Indonesia"),
-        new("az", "Azərbaycan dili"),
-        new("ar", "العربية")
+        new("az", "Azərbaycan dili")
     ];
 
     public static readonly List<string> Languages =
@@ -582,8 +578,7 @@ public class Global
         "tun",
         "socks",
         "socks2",
-        "socks3",
-        "dns-module"
+        "socks3"
     ];
 
     public static readonly List<string> RuleProtocols =
@@ -725,8 +720,6 @@ public class Global
         @"https://api-ipv4.ip.sb/geoip",
         @"https://api-ipv6.ip.sb/geoip",
         @"https://api.ipapi.is",
-        @"https://api.internetdata.io/myip",
-        @"https://api.ip2location.io/",
         @""
     ];
 

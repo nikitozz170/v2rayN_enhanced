@@ -1,4 +1,6 @@
 using System.Text.Json;
+using ServiceLib.Enums;
+using ServiceLib.Models.Entities;
 
 namespace v2rayN.WebAPI.Tests;
 
@@ -20,7 +22,6 @@ public class RoutingParityTests
             CustomRulesetPath4Singbox = "/srv/rules/custom.srs",
             DomainStrategy = "UseIP",
             DomainStrategy4Singbox = "prefer_ipv4",
-            FinalOutboundTag = "direct",
             Sort = 19,
             IsActive = true,
         };
@@ -38,7 +39,6 @@ public class RoutingParityTests
         await reloaded.CustomRulesetPath4Singbox.Should().BeEqualTo(original.CustomRulesetPath4Singbox);
         await reloaded.DomainStrategy.Should().BeEqualTo(original.DomainStrategy);
         await reloaded.DomainStrategy4Singbox.Should().BeEqualTo(original.DomainStrategy4Singbox);
-        await reloaded.FinalOutboundTag.Should().BeEqualTo(original.FinalOutboundTag);
         await reloaded.Sort.Should().BeEqualTo(original.Sort);
         await reloaded.IsActive.Should().BeEqualTo(original.IsActive);
     }

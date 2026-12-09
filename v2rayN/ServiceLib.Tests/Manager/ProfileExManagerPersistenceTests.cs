@@ -5,7 +5,7 @@ public class ProfileExManagerPersistenceTests
     [Test]
     public async Task SaveTo_NewProfilesWithRepeatedResults_ShouldPersistEveryProfile()
     {
-        TestDatabase.Initialize();
+        SQLiteHelper.Instance.CreateTable<ProfileExItem>();
         var manager = new ProfileExManager();
         var ids = Enumerable.Range(0, 3).Select(_ => Guid.NewGuid().ToString("N")).ToArray();
 
@@ -46,7 +46,7 @@ public class ProfileExManagerPersistenceTests
     [Test]
     public async Task SaveTo_MixedNewAndExistingProfiles_ShouldInsertAndUpdateResults()
     {
-        TestDatabase.Initialize();
+        SQLiteHelper.Instance.CreateTable<ProfileExItem>();
         var manager = new ProfileExManager();
         var existingId = Guid.NewGuid().ToString("N");
         var newId = Guid.NewGuid().ToString("N");

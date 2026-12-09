@@ -1,4 +1,11 @@
 using System.Net;
+using ServiceLib;
+using ServiceLib.Common;
+using ServiceLib.Enums;
+using ServiceLib.Handler;
+using ServiceLib.Models.Configs;
+using ServiceLib.Models.Dto;
+using ServiceLib.Models.Entities;
 
 namespace v2rayN.WebAPI.Services;
 
@@ -42,7 +49,7 @@ internal sealed class RegionalPresetStager(
                 string.Empty,
                 string.Empty,
                 string.Empty,
-                ConfigDbHandler.InitBuiltinSimpleDNS(),
+                ConfigHandler.InitBuiltinSimpleDNS(),
                 [CreateDefaultDns(ECoreType.Xray, "V2ray"), CreateDefaultDns(ECoreType.sing_box, "sing-box")],
                 new(null, []));
         }
@@ -136,7 +143,7 @@ internal sealed class RegionalPresetStager(
         var content = await TryDownloadAsync(url, proxy, cancellationToken);
         var template = content is null ? null : JsonUtils.Deserialize<SimpleDNSItem>(content);
         return template is null
-            ? (ConfigDbHandler.InitBuiltinSimpleDNS(), true)
+            ? (ConfigHandler.InitBuiltinSimpleDNS(), true)
             : (template, false);
     }
 
@@ -344,8 +351,7 @@ internal static class RegionalPresetWorkflow
 }
 
 internal sealed class RegionalPresetStagingException(Exception innerException)
-    : Exception("Regional preset staging failed.", innerException)
-{ }
+    : Exception("Regional preset staging failed.", innerException) { }
 
 internal static class RegionalPresetApplyWorkflow
 {
@@ -393,13 +399,11 @@ internal static class RegionalPresetApplyWorkflow
     }
 }
 
-internal sealed class RegionalPresetCoreApplyFailedException : Exception
-{ }
+internal sealed class RegionalPresetCoreApplyFailedException : Exception { }
 
 internal sealed class RegionalPresetApplyRollbackException(Exception applyException, Exception rollbackException)
     : Exception("The regional preset failed and its configuration/runtime rollback also failed.",
-        new AggregateException(applyException, rollbackException))
-{ }
+        new AggregateException(applyException, rollbackException)) { }
 
 internal sealed record RegionalPresetApplyResult(bool Success, bool RollbackSucceeded, Exception? Error);
 

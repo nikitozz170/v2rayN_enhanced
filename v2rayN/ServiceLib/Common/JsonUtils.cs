@@ -48,6 +48,7 @@ public class JsonUtils
     private static readonly JsonDocumentOptions _defaultDocumentOptions = new()
     {
         CommentHandling = JsonCommentHandling.Skip,
+        AllowTrailingCommas = true,
     };
 
     /// <summary>
@@ -194,6 +195,21 @@ public class JsonUtils
         foreach (var value in values)
         {
             var valueNode = JsonSerializer.SerializeToNode(value, (JsonTypeInfo<string>)_defaultSerializeOptions.GetTypeInfo(typeof(string)));
+            array.Add(valueNode);
+        }
+        return array;
+    }
+
+    public static JsonArray? SerializeIntArray(IEnumerable<int>? values)
+    {
+        if (values is null)
+        {
+            return null;
+        }
+        var array = new JsonArray();
+        foreach (var value in values)
+        {
+            var valueNode = JsonSerializer.SerializeToNode(value, (JsonTypeInfo<int>)_defaultSerializeOptions.GetTypeInfo(typeof(int)));
             array.Add(valueNode);
         }
         return array;

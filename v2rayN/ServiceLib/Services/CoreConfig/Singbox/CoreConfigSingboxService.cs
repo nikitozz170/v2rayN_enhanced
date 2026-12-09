@@ -104,7 +104,10 @@ public partial class CoreConfigSingboxService(CoreConfigContext context)
 
             foreach (var it in selecteds)
             {
-                if (!(Global.SingboxSupportConfigType.Contains(it.ConfigType) || it.ConfigType.IsGroupType() || it.ConfigType is EConfigType.Outbound))
+                if (!(Global.SingboxSupportConfigType.Contains(it.ConfigType)
+                    || it.ConfigType.IsGroupType()
+                    || it.ConfigType is EConfigType.Outbound
+                    || (it.ConfigType is EConfigType.Custom && it.CoreType is 0 or ECoreType.sing_box)))
                 {
                     continue;
                 }
@@ -114,7 +117,7 @@ public partial class CoreConfigSingboxService(CoreConfigContext context)
                 }
                 var actIndexId = context.ServerTestItemMap.GetValueOrDefault(it.IndexId, it.IndexId);
                 var item = context.AllProxiesMap.GetValueOrDefault(actIndexId);
-                if (item is null || item.ConfigType is EConfigType.Custom || !item.IsValid())
+                if (item is null || !item.IsValid())
                 {
                     continue;
                 }
@@ -156,7 +159,15 @@ public partial class CoreConfigSingboxService(CoreConfigContext context)
                 _coreConfig.inbounds.Add(inbound);
 
                 var tag = Global.ProxyTag + inbound.listen_port.ToString();
-                var serverList = new CoreConfigSingboxService(context with { Node = item }).BuildAllProxyOutbounds(tag);
+                var serverList = item.ConfigType == EConfigType.Custom
+                    ? CoreConfigCustomService.ExtractCustomSingboxOutbounds(item, tag, context)
+                    : new CoreConfigSingboxService(context with { Node = item }).BuildAllProxyOutbounds(tag);
+                if (serverList.Count == 0)
+                {
+                    it.AllowTest = false;
+                    _coreConfig.inbounds.Remove(inbound);
+                    continue;
+                }
                 FillRangeProxy(serverList, _coreConfig, false);
 
                 //rule

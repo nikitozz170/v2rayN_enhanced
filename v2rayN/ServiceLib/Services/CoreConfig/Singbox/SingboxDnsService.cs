@@ -698,18 +698,23 @@ public partial class CoreConfigSingboxService
     private bool UseDirectDns()
     {
         var routing = context.RoutingItem;
+        var useDirectDns = false;
         if (routing == null)
         {
-            return false;
+            return useDirectDns;
         }
         var rules = JsonUtils.Deserialize<List<RulesItem>>(routing.RuleSet) ?? [];
 
-        var lastRule = rules.LastOrDefault(it => it.Enabled && it.RuleType != ERuleType.DNS);
-        if (RoutingRuleUtils.IsCatchAllRule(lastRule))
+        if (rules?.LastOrDefault() is not { OutboundTag: Global.DirectTag } lastRule)
         {
-            return lastRule?.OutboundTag == Global.DirectTag;
+            return useDirectDns;
         }
-
-        return RoutingRuleUtils.GetFinalOutboundTag(routing) == Global.DirectTag;
+        var noDomain = lastRule.Domain == null || lastRule.Domain.Count == 0;
+        var noProcess = lastRule.Process == null || lastRule.Process.Count == 0;
+        var isAnyIp = lastRule.Ip == null || lastRule.Ip.Count == 0 || lastRule.Ip.Contains("0.0.0.0/0");
+        var isAnyPort = string.IsNullOrEmpty(lastRule.Port) || lastRule.Port == "0-65535";
+        var isAnyNetwork = string.IsNullOrEmpty(lastRule.Network) || lastRule.Network == "tcp,udp";
+        useDirectDns = noDomain && noProcess && isAnyIp && isAnyPort && isAnyNetwork;
+        return useDirectDns;
     }
 }

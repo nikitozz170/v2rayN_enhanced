@@ -103,7 +103,6 @@ public class Sniffing4Ray
     public bool enabled { get; set; }
     public List<string>? destOverride { get; set; }
     public bool routeOnly { get; set; }
-    public bool? metadataOnly { get; set; }
 }
 
 public class Outbounds4Ray
@@ -204,7 +203,6 @@ public class Dns4Ray
     public List<JsonNode> servers { get; set; }
     public bool? serveStale { get; set; }
     public bool? enableParallelQuery { get; set; }
-    public bool? disableFallbackIfMatch { get; set; }
     public string? queryStrategy { get; set; }
     public string? tag { get; set; }
 }
@@ -513,9 +511,7 @@ public class MaskSettings4Ray
 
     // udphop
     public string? mode { get; set; }
-
     public string? interval { get; set; }
-
     // public List<string>? remoteIPs { get; set; }
     public string? remotePorts { get; set; }
 

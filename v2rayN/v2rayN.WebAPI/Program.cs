@@ -1,6 +1,9 @@
+using System.Collections;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using ServiceLib;
+using ServiceLib.Common;
 using v2rayN.WebAPI.Api;
 using v2rayN.WebAPI.Configuration;
 using v2rayN.WebAPI.Contracts;
@@ -89,7 +92,7 @@ internal static class Program
                 Args = launchOptions.HostArguments,
                 ContentRootPath = AppContext.BaseDirectory,
             }).Configuration;
-            var stopHealthUri = GetLauncherHealthUri(stopConfiguration);
+            var (stopHealthUri, _) = GetLauncherUris(stopConfiguration);
             var stopper = new WebStopper(new HttpWebHealthProbe(), new LinuxProcessSignalSender());
             var result = await stopper.StopAsync(GetInstanceLockPath(), stopHealthUri);
             Console.Out.WriteLine(LauncherMessages.StopMessage(result, GetLauncherLocale(), stopper.LastObservedShutdownStage));
@@ -129,14 +132,14 @@ internal static class Program
                 return 1;
             }
 
-            var healthUri = GetLauncherHealthUri(builder.Configuration);
-            if (healthUri is null)
+            var (healthUri, apiUri) = GetLauncherUris(builder.Configuration);
+            if (healthUri is null || apiUri is null)
             {
                 Console.Error.WriteLine(LauncherMessages.StartUnprobeable(GetLauncherLocale()));
                 return 1;
             }
 
-            var launcher = new WebLauncher(new HttpWebHealthProbe(), GetLauncherLocale());
+            var launcher = new WebLauncher(new HttpWebHealthProbe(), new LinuxXdgBrowserOpener(), GetLauncherLocale());
             var processPath = Environment.ProcessPath;
             if (string.IsNullOrWhiteSpace(processPath))
             {
@@ -149,7 +152,9 @@ internal static class Program
                 processPath,
                 launchOptions.HostArguments,
                 lockPath,
-                healthUri);
+                healthUri,
+                apiUri,
+                launchOptions.NoOpen);
         }
 
         if (launchOptions.Mode == WebLaunchMode.BackgroundChild)
@@ -325,10 +330,10 @@ internal static class Program
 
         if (showForegroundPrompt)
         {
-            var healthUri = GetLauncherHealthUri(builder.Configuration);
-            if (healthUri is not null)
+            var (_, apiUri) = GetLauncherUris(builder.Configuration);
+            if (apiUri is not null)
             {
-                var displayUri = healthUri.ToString();
+                var displayUri = apiUri.ToString();
                 app.Lifetime.ApplicationStarted.Register(() =>
                     Console.Out.WriteLine(LauncherMessages.ForegroundStarted(displayUri, GetLauncherLocale())));
             }
@@ -343,11 +348,7 @@ internal static class Program
         var line = $"{DateTimeOffset.UtcNow:O} {(success ? "INFO" : "ERROR")} {message}"
             + (processId.HasValue ? $" ProcessId={processId.Value}." : string.Empty)
             + Environment.NewLine;
-        if (!success)
-        {
-            Console.Error.WriteLine(message);
-        }
-
+        if (!success) Console.Error.WriteLine(message);
         try
         {
             var path = Utils.GetLogPath("native-restore-restart.log");
@@ -356,10 +357,7 @@ internal static class Program
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            if (!success)
-            {
-                Console.Error.WriteLine($"Could not persist the native restart diagnostic: {exception.Message}");
-            }
+            if (!success) Console.Error.WriteLine($"Could not persist the native restart diagnostic: {exception.Message}");
         }
     }
 
@@ -389,13 +387,16 @@ internal static class Program
     private static string GetInstanceLockPath() =>
         Path.Combine(Utils.StartupPath(), "v2rayN.WebAPI.instance.lock");
 
-    internal static Uri? GetLauncherHealthUri(IConfiguration configuration)
+    internal static (Uri? HealthUri, Uri? ApiUri) GetLauncherUris(IConfiguration configuration)
     {
+        if (WebProbeUriResolver.TryResolve(configuration, out var endpoints))
+        {
+            return (endpoints.HealthUri, endpoints.ApiUri);
+        }
+
         // Never guess a loopback address or port: a probe that does not match the
         // configured listeners would verify (or stop) the wrong process.
-        return WebProbeUriResolver.TryResolve(configuration, out var endpoints)
-            ? endpoints.HealthUri
-            : null;
+        return (null, null);
     }
 
     private static Dictionary<string, string?> ReadEnvironment() =>

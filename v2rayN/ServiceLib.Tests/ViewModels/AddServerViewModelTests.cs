@@ -1,4 +1,8 @@
+using System.Reflection;
 using ReactiveUI.Builder;
+using ServiceLib.Enums;
+using ServiceLib.Models.Entities;
+using ServiceLib.Resx;
 using ServiceLib.Tests.CoreConfig;
 using ServiceLib.ViewModels;
 
@@ -10,6 +14,15 @@ public class AddServerViewModelTests
     static AddServerViewModelTests()
     {
         RxAppBuilder.CreateReactiveUIBuilder().WithCoreServices().BuildApp();
+    }
+
+    [Test]
+    public async Task XdriveServices_ShouldContainExpectedServices()
+    {
+        await Global.XdriveServices.Count.Should().BeEqualTo(3);
+        await Global.XdriveServices[0].Should().BeEqualTo("google-drive");
+        await Global.XdriveServices[1].Should().BeEqualTo("s3");
+        await Global.XdriveServices[2].Should().BeEqualTo("local");
     }
 
     [Test]
@@ -134,5 +147,18 @@ public class AddServerViewModelTests
         await extra.XdriveS3Bucket.Should().BeEqualTo("bucket-1");
         await extra.XdriveS3PathStyle.Should().BeEqualTo(false);
         await extra.XdriveExtra.Should().BeEqualTo("{\"concurrency\":8}");
+    }
+
+    [Test]
+    public async Task Localization_ShouldProvideXdriveStrings()
+    {
+        await ResUI.XdriveService.IsNotEmpty().Should().BeTrue();
+        await ResUI.XdriveRemoteFolder.IsNotEmpty().Should().BeTrue();
+        await ResUI.XdriveSecrets.IsNotEmpty().Should().BeTrue();
+        await ResUI.XdriveS3Endpoint.IsNotEmpty().Should().BeTrue();
+        await ResUI.XdriveS3Region.IsNotEmpty().Should().BeTrue();
+        await ResUI.XdriveS3Bucket.IsNotEmpty().Should().BeTrue();
+        await ResUI.XdriveS3PathStyle.IsNotEmpty().Should().BeTrue();
+        await ResUI.XdriveExtra.IsNotEmpty().Should().BeTrue();
     }
 }

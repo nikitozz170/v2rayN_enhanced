@@ -53,41 +53,46 @@ public partial class CoreConfigSingboxService
 
             if (context.IsTunEnabled)
             {
-                if (_config.TunModeItem.Mtu <= 0)
-                {
-                    _config.TunModeItem.Mtu = Global.TunMtus.First();
-                }
-                if (_config.TunModeItem.Stack.IsNullOrEmpty())
-                {
-                    _config.TunModeItem.Stack = Global.TunStacks.First();
-                }
-
-                var tunInbound = JsonUtils.Deserialize<Inbound4Sbox>(EmbedUtils.GetEmbedText(Global.TunSingboxInboundFileName)) ?? new Inbound4Sbox { };
-                tunInbound.interface_name = context.IsMacOS ? null : "singbox_tun";
-                tunInbound.mtu = _config.TunModeItem.Mtu;
-                tunInbound.auto_route = _config.TunModeItem.AutoRoute;
-                tunInbound.strict_route = _config.TunModeItem.StrictRoute;
-                tunInbound.stack = _config.TunModeItem.Stack;
-                tunInbound.dns_mode = _config.TunModeItem.DnsMode == Global.TunDnsModeDefault
-                    ? null
-                    : _config.TunModeItem.DnsMode.NullIfEmpty();
-
-                var address = _config.TunModeItem.IPv4Address.NullIfEmpty() ?? Global.TunIPv4Address.First();
-                tunInbound.address = [address];
-                if (_config.TunModeItem.EnableIPv6Address == true)
-                {
-                    var address6 = _config.TunModeItem.IPv6Address.NullIfEmpty() ?? Global.TunIPv6Address.First();
-                    tunInbound.address.Add(address6);
-                }
-                tunInbound.route_exclude_address = _config.TunModeItem.RouteExcludeAddress;
-
-                _coreConfig.inbounds.Add(tunInbound);
+                _coreConfig.inbounds.Add(BuildTunInbound(_config, context));
             }
         }
         catch (Exception ex)
         {
             Logging.SaveLog(_tag, ex);
         }
+    }
+
+    internal static Inbound4Sbox BuildTunInbound(Config config, CoreConfigContext context)
+    {
+        if (config.TunModeItem.Mtu <= 0)
+        {
+            config.TunModeItem.Mtu = Global.TunMtus.First();
+        }
+        if (config.TunModeItem.Stack.IsNullOrEmpty())
+        {
+            config.TunModeItem.Stack = Global.TunStacks.First();
+        }
+
+        var tunInbound = JsonUtils.Deserialize<Inbound4Sbox>(EmbedUtils.GetEmbedText(Global.TunSingboxInboundFileName)) ?? new Inbound4Sbox { };
+        tunInbound.interface_name = context.IsMacOS ? null : "singbox_tun";
+        tunInbound.mtu = config.TunModeItem.Mtu;
+        tunInbound.auto_route = config.TunModeItem.AutoRoute;
+        tunInbound.strict_route = config.TunModeItem.StrictRoute;
+        tunInbound.stack = config.TunModeItem.Stack;
+        tunInbound.dns_mode = config.TunModeItem.DnsMode == Global.TunDnsModeDefault
+            ? null
+            : config.TunModeItem.DnsMode.NullIfEmpty();
+
+        var address = config.TunModeItem.IPv4Address.NullIfEmpty() ?? Global.TunIPv4Address.First();
+        tunInbound.address = [address];
+        if (config.TunModeItem.EnableIPv6Address == true)
+        {
+            var address6 = config.TunModeItem.IPv6Address.NullIfEmpty() ?? Global.TunIPv6Address.First();
+            tunInbound.address.Add(address6);
+        }
+        tunInbound.route_exclude_address = config.TunModeItem.RouteExcludeAddress;
+
+        return tunInbound;
     }
 
     private Inbound4Sbox BuildInbound(Inbound4Sbox inItem, EInboundProtocol protocol, bool bSocks)

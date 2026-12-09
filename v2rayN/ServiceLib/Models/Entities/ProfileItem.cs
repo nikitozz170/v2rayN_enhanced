@@ -25,6 +25,28 @@ public class ProfileItem
 
     public string GetSummary()
     {
+        if (ConfigType is EConfigType.Custom or EConfigType.Outbound)
+        {
+            var display = CoreConfigCustomService.GetProfileDisplayInfo(ConfigType, Address, Port, Network, StreamSecurity);
+            if (!display.HasEndpoint)
+            {
+                return $"[{display.ConfigTypeVal}] [{CoreType.ToString()}]{Remarks}";
+            }
+
+            var displayAddr = CoreConfigCustomService.ExtractCustomServerInfo(Address).Address;
+            if (displayAddr.Contains(':') || displayAddr.Contains('.'))
+            {
+                var arrAddr = displayAddr.Contains(':') ? displayAddr.Split(':') : displayAddr.Split('.');
+                displayAddr = arrAddr.Length switch
+                {
+                    > 2 => $"{arrAddr.First()}***{arrAddr.Last()}",
+                    > 1 => $"***{arrAddr.Last()}",
+                    _ => displayAddr
+                };
+            }
+            return $"[{display.ConfigTypeVal}] {Remarks}({displayAddr}:{display.Port})";
+        }
+
         var summary = $"[{ConfigType.ToString()}] ";
         if (IsComplex())
         {
@@ -156,6 +178,10 @@ public class ProfileItem
     public string IndexId { get; set; }
 
     public EConfigType ConfigType { get; set; }
+
+    [Ignore]
+    public string ConfigTypeVal =>
+        CoreConfigCustomService.GetProfileDisplayInfo(ConfigType, Address, Port, Network, StreamSecurity).ConfigTypeVal;
     public ECoreType? CoreType { get; set; }
     public int ConfigVersion { get; set; }
     public string Subid { get; set; }

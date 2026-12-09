@@ -1,3 +1,4 @@
+using ServiceLib.Services.CoreConfig;
 using ServiceLib.UdpTest;
 
 namespace ServiceLib.Services;
@@ -133,34 +134,46 @@ public class SpeedtestService(Config config, Func<SpeedTestResult, Task> updateF
     {
         var lstSelected = new List<ServerTestItem>(selecteds.Count);
         var ids = selecteds.Where(it => !it.IndexId.IsNullOrEmpty()
-            && it.ConfigType != EConfigType.Custom
             && (it.ConfigType.IsComplexType() || it.Port > 0))
             .Select(it => it.IndexId)
             .ToList();
-        var profileMap = await ConfigDbQuery.GetProfileItemsByIndexIdsAsMap(ids);
+        var profileMap = await AppManager.Instance.GetProfileItemsByIndexIdsAsMap(ids);
         for (var i = 0; i < selecteds.Count; i++)
         {
             var it = selecteds[i];
-            if (it.ConfigType == EConfigType.Custom)
-            {
-                continue;
-            }
-
-            if (!it.ConfigType.IsComplexType() && it.Port <= 0)
-            {
-                continue;
-            }
-
             var profile = profileMap.GetValueOrDefault(it.IndexId, it);
+
+            var address = profile.Address;
+            var port = profile.Port;
+
+            if (it.ConfigType is EConfigType.Custom or EConfigType.Outbound)
+            {
+                var (extractedAddress, extractedPort) = CoreConfigCustomService.ExtractServerAddressAndPort(profile);
+                if (!string.IsNullOrEmpty(extractedAddress) && extractedPort > 0)
+                {
+                    address = extractedAddress;
+                    port = extractedPort;
+                }
+                else if (actionType == ESpeedActionType.Tcping)
+                {
+                    continue;
+                }
+            }
+            else if (!it.ConfigType.IsComplexType() && it.Port <= 0)
+            {
+                continue;
+            }
+
             lstSelected.Add(new ServerTestItem()
             {
                 IndexId = it.IndexId,
-                Address = it.Address,
-                Port = it.Port,
+                Address = address,
+                Port = port,
                 ConfigType = it.ConfigType,
                 QueueNum = i,
                 Profile = profile,
                 CoreType = AppManager.Instance.GetCoreType(profile, it.ConfigType),
+                AllowTest = true,
             });
         }
 

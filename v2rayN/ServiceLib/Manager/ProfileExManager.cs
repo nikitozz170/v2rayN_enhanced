@@ -3,10 +3,9 @@ namespace ServiceLib.Manager;
 public class ProfileExManager
 {
     private static readonly Lazy<ProfileExManager> _instance = new(() => new());
-    private ConcurrentDictionary<string, ProfileExItem> _dicProfileEx = new();
+    private ConcurrentBag<ProfileExItem> _lstProfileEx = [];
     private readonly ConcurrentQueue<string> _queIndexIds = new();
     private readonly Lock _profileExLock = new();
-    private int _maxSort;
     public static ProfileExManager Instance => _instance.Value;
     private static readonly string _tag = "ProfileExHandler";
 
@@ -20,24 +19,19 @@ public class ProfileExManager
         await InitData();
     }
 
-    public async Task<ICollection<ProfileExItem>> GetProfileExs()
+    public async Task<ConcurrentBag<ProfileExItem>> GetProfileExs()
     {
-        return await Task.FromResult(_dicProfileEx.Values);
+        return await Task.FromResult(_lstProfileEx);
     }
 
     private async Task InitData()
     {
         await SQLiteHelper.Instance.ExecuteAsync($"delete from ProfileExItem where indexId not in ( select indexId from ProfileItem )");
 
-        var dicProfileEx = new ConcurrentDictionary<string, ProfileExItem>();
-        foreach (var item in await SQLiteHelper.Instance.TableAsync<ProfileExItem>().ToListAsync())
-        {
-            dicProfileEx[item.IndexId] = item;
-        }
+        var lstProfileEx = new ConcurrentBag<ProfileExItem>(await SQLiteHelper.Instance.TableAsync<ProfileExItem>().ToListAsync());
         lock (_profileExLock)
         {
-            _dicProfileEx = dicProfileEx;
-            _maxSort = dicProfileEx.Values.Select(t => t.Sort).DefaultIfEmpty(0).Max();
+            _lstProfileEx = lstProfileEx;
         }
     }
 
@@ -64,7 +58,8 @@ public class ProfileExManager
 
             foreach (var id in lstIds)
             {
-                if (!_dicProfileEx.TryGetValue(id, out var itemNew))
+                var itemNew = _lstProfileEx?.FirstOrDefault(t => t.IndexId == id);
+                if (itemNew is null)
                 {
                     continue;
                 }
@@ -97,22 +92,23 @@ public class ProfileExManager
             Sort = 0,
             Message = string.Empty
         };
-        _dicProfileEx[indexId] = profileEx;
+        _lstProfileEx.Add(profileEx);
         IndexIdEnqueue(indexId);
         return profileEx;
     }
 
     private ProfileExItem GetProfileExItem(string? indexId)
     {
-        indexId ??= string.Empty;
-        if (_dicProfileEx.TryGetValue(indexId, out var profileEx))
+        var profileEx = _lstProfileEx.FirstOrDefault(t => t.IndexId == indexId);
+        if (profileEx is not null)
         {
             return profileEx;
         }
 
         lock (_profileExLock)
         {
-            return _dicProfileEx.TryGetValue(indexId, out profileEx) ? profileEx : AddProfileEx(indexId);
+            profileEx = _lstProfileEx.FirstOrDefault(t => t.IndexId == indexId);
+            return profileEx ?? AddProfileEx(indexId);
         }
     }
 
@@ -121,8 +117,7 @@ public class ProfileExManager
         await SQLiteHelper.Instance.ExecuteAsync($"delete from ProfileExItem ");
         lock (_profileExLock)
         {
-            _dicProfileEx = new();
-            _maxSort = 0;
+            _lstProfileEx = [];
         }
     }
 
@@ -176,19 +171,24 @@ public class ProfileExManager
 
         profileEx.Sort = sort;
         IndexIdEnqueue(indexId);
-        lock (_profileExLock)
-        {
-            _maxSort = Math.Max(_maxSort, sort);
-        }
     }
 
     public int GetSort(string indexId)
     {
-        return _dicProfileEx.TryGetValue(indexId, out var profileEx) ? profileEx.Sort : 0;
+        var profileEx = _lstProfileEx.FirstOrDefault(t => t.IndexId == indexId);
+        if (profileEx == null)
+        {
+            return 0;
+        }
+        return profileEx.Sort;
     }
 
     public int GetMaxSort()
     {
-        return _maxSort;
+        if (_lstProfileEx.Count <= 0)
+        {
+            return 0;
+        }
+        return _lstProfileEx.Max(t => t?.Sort ?? 0);
     }
 }

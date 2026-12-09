@@ -4,64 +4,78 @@ public partial class CoreConfigSingboxService
 {
     private void ConvertGeo2Ruleset()
     {
-        static void AddRuleSets(List<string> ruleSets, List<string>? rule_set)
-        {
-            if (rule_set != null)
-            {
-                ruleSets.AddRange(rule_set);
-            }
-        }
-        var geosite = "geosite";
-        var geoip = "geoip";
         var ruleSets = new List<string>();
+        ConvertRuleListGeo2Ruleset(_coreConfig.route.rules, ruleSets);
+        ConvertRuleListGeo2Ruleset(_coreConfig.dns?.rules, ruleSets);
 
-        //convert route geosite & geoip to ruleset
-        foreach (var rule in _coreConfig.route.rules.Where(t => t.geosite?.Count > 0).ToList() ?? [])
-        {
-            rule.rule_set ??= [];
-            rule.rule_set.AddRange(rule?.geosite?.Select(t => $"{geosite}-{t}").ToList() ?? []);
-            rule.geosite = null;
-            AddRuleSets(ruleSets, rule.rule_set);
-        }
-        foreach (var rule in _coreConfig.route.rules.Where(t => t.geoip?.Count > 0).ToList() ?? [])
-        {
-            rule.rule_set ??= [];
-            rule.rule_set.AddRange(rule?.geoip?.Select(t => $"{geoip}-{t}").ToList() ?? []);
-            rule.geoip = null;
-            AddRuleSets(ruleSets, rule.rule_set);
-        }
-
-        //convert dns geosite & geoip to ruleset
-        foreach (var rule in _coreConfig.dns?.rules.Where(t => t.geosite?.Count > 0).ToList() ?? [])
-        {
-            rule.rule_set ??= [];
-            rule.rule_set.AddRange(rule?.geosite?.Select(t => $"{geosite}-{t}").ToList() ?? []);
-            rule.geosite = null;
-        }
-        foreach (var rule in _coreConfig.dns?.rules.Where(t => t.geoip?.Count > 0).ToList() ?? [])
-        {
-            rule.rule_set ??= [];
-            rule.rule_set.AddRange(rule?.geoip?.Select(t => $"{geoip}-{t}").ToList() ?? []);
-            rule.geoip = null;
-        }
         foreach (var dnsRule in _coreConfig.dns?.rules.Where(t => t.rule_set?.Count > 0).ToList() ?? [])
         {
-            AddRuleSets(ruleSets, dnsRule.rule_set);
+            if (dnsRule.rule_set != null)
+            {
+                ruleSets.AddRange(dnsRule.rule_set);
+            }
         }
         //rules in rules
         foreach (var item in _coreConfig.dns?.rules.Where(t => t.rules?.Count > 0).Select(t => t.rules).ToList() ?? [])
         {
             foreach (var item2 in item ?? [])
             {
-                AddRuleSets(ruleSets, item2.rule_set);
+                if (item2.rule_set != null)
+                {
+                    ruleSets.AddRange(item2.rule_set);
+                }
             }
         }
 
-        //load custom ruleset file
+        var (builtRuleSets, containRemoteRuleset) = BuildRulesets(_config, context, ruleSets);
+        _coreConfig.route.rule_set = builtRuleSets;
+
+        if (containRemoteRuleset)
+        {
+            _coreConfig.http_clients ??= [];
+            _coreConfig.http_clients.Add(new()
+            {
+                tag = Global.SingboxSrsDownloadHttpClientTag,
+                detour = Global.ProxyTag,
+            });
+        }
+    }
+
+    internal static void ConvertRuleListGeo2Ruleset(IEnumerable<Rule4Sbox>? rules, List<string> ruleSets)
+    {
+        if (rules == null)
+        {
+            return;
+        }
+
+        const string geosite = "geosite";
+        const string geoip = "geoip";
+        foreach (var rule in rules.Where(t => t.geosite?.Count > 0).ToList())
+        {
+            rule.rule_set ??= [];
+            rule.rule_set.AddRange(rule.geosite?.Select(t => $"{geosite}-{t}") ?? []);
+            rule.geosite = null;
+            ruleSets.AddRange(rule.rule_set);
+        }
+        foreach (var rule in rules.Where(t => t.geoip?.Count > 0).ToList())
+        {
+            rule.rule_set ??= [];
+            rule.rule_set.AddRange(rule.geoip?.Select(t => $"{geoip}-{t}") ?? []);
+            rule.geoip = null;
+            ruleSets.AddRange(rule.rule_set);
+        }
+    }
+
+    internal static (List<Ruleset4Sbox> RuleSets, bool ContainRemote) BuildRulesets(
+        Config config,
+        CoreConfigContext context,
+        IEnumerable<string> ruleSetTags)
+    {
+        const string geosite = "geosite";
         List<Ruleset4Sbox> customRulesets = [];
 
-        var routing = context.RoutingItem;
-        if (routing.CustomRulesetPath4Singbox.IsNotEmpty())
+        var routing = context?.RoutingItem;
+        if (routing != null && routing.CustomRulesetPath4Singbox.IsNotEmpty())
         {
             var result = EmbedUtils.LoadResource(routing.CustomRulesetPath4Singbox);
             if (result.IsNotEmpty())
@@ -74,16 +88,17 @@ public partial class CoreConfigSingboxService
             }
         }
 
-        //Local srs files address
         var localSrss = Utils.GetBinPath("srss");
-
-        //Add ruleset srs
-        _coreConfig.route.rule_set = [];
+        var resolvedRuleSets = new List<Ruleset4Sbox>();
         var containRemoteRuleset = false;
-        foreach (var item in new HashSet<string>(ruleSets))
+        const string geoip = "geoip";
+
+        foreach (var item in new HashSet<string>(ruleSetTags))
         {
             if (item.IsNullOrEmpty())
-            { continue; }
+            {
+                continue;
+            }
             var customRuleset = customRulesets.FirstOrDefault(t => t.tag != null && t.tag.Equals(item));
             if (customRuleset is null)
             {
@@ -102,9 +117,9 @@ public partial class CoreConfigSingboxService
                 {
                     containRemoteRuleset = true;
 
-                    var srsUrl = string.IsNullOrEmpty(_config.RoutingBasicItem.SrsSourceUrl)
+                    var srsUrl = string.IsNullOrEmpty(config.ConstItem.SrsSourceUrl)
                         ? Global.SingboxRulesetUrl
-                        : _config.RoutingBasicItem.SrsSourceUrl;
+                        : config.ConstItem.SrsSourceUrl;
 
                     customRuleset = new()
                     {
@@ -116,17 +131,9 @@ public partial class CoreConfigSingboxService
                     };
                 }
             }
-            _coreConfig.route.rule_set.Add(customRuleset);
+            resolvedRuleSets.Add(customRuleset);
         }
 
-        if (containRemoteRuleset)
-        {
-            _coreConfig.http_clients ??= [];
-            _coreConfig.http_clients.Add(new()
-            {
-                tag = Global.SingboxSrsDownloadHttpClientTag,
-                detour = Global.ProxyTag,
-            });
-        }
+        return (resolvedRuleSets, containRemoteRuleset);
     }
 }

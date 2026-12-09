@@ -2,9 +2,18 @@ namespace ServiceLib.Models.Dto;
 
 public partial class ProfileItemModel : ReactiveObject
 {
-    public bool IsActive { get; set; }
+    [Reactive]
+    public partial bool IsActive { get; set; }
     public string IndexId { get; set; }
     public EConfigType ConfigType { get; set; }
+
+    private string? _configTypeVal;
+    public string ConfigTypeVal
+    {
+        get => _configTypeVal ?? ConfigType.ToString();
+        set => _configTypeVal = value;
+    }
+
     public string Remarks { get; set; }
     public string Address { get; set; }
     public int Port { get; set; }
@@ -42,7 +51,7 @@ public partial class ProfileItemModel : ReactiveObject
 
     public string GetSummary()
     {
-        var summary = $"[{ConfigType}] {Remarks}";
+        var summary = $"[{ConfigTypeVal}] {Remarks}";
         if (!ConfigType.IsComplexType())
         {
             summary += $"({Address}:{Port})";
